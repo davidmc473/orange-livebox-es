@@ -14,6 +14,6 @@
 - [x] T911 En vivo: el teléfono suena, confirmado por el usuario
 - [x] T916 Rechazar la activación del acceso remoto sin usuario o contraseña
 - [x] T917 En vivo: control parental (bloquear, horario, permitir) y nombre
-- [ ] T914 En vivo: WiFi, invitados, acceso remoto y reinicio
+- [x] T914 En vivo: corte real de Internet, WiFi, invitados, acceso remoto y reinicio
 - [ ] T912 hassfest (se ejecuta en CI)
 - [x] T913 README y contrato HTTP
