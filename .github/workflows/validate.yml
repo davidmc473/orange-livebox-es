@@ -31,6 +31,10 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component ruff
+      # pip instala un habluetooth más nuevo que el que fija Home Assistant y el arnés falla
+      - run: |
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          pip install -c "$constraints" habluetooth
       - run: ruff check custom_components tests scripts
       - run: ruff format --check custom_components tests scripts
       # Integración con el arnés de HA (bloquea sockets)
