@@ -94,6 +94,8 @@ _ASCII_NAME_RE = re.compile(r"[_A-Za-z0-9\- ]+")
 _SLASH_NAME_PAGE_RE = re.compile(r"""dev_mac\s*\+\s*["']/["']\s*\+""")
 #: Livebox 7: ``wifi_guest.htm`` no deja activar la red de invitados sin contraseña
 _GUEST_KEY_PAGE_RE = re.compile(r"guest_wifi_key_input\.value\.trim\(\)\.length\s*===\s*0")
+#: Livebox 7: la web no deja activar el acceso remoto sin usuario y contraseña
+_REMOTE_LOGIN_PAGE_RE = re.compile(r"support\.remoteaccess\.login\.error\.message")
 #: tipos de seguridad WiFi que no llevan contraseña
 KEYLESS_SECURITY = frozenset({"open", "owe"})
 DEFAULT_SETTLE_SECONDS = 5.0
@@ -518,9 +520,20 @@ class ArcadyanLiveboxClient(LiveboxClient):
 
     async def _set_remote_access_enabled(self, enabled: bool) -> None:
         page = "advanced_user_remote_access.htm"
-        material, doc = await self._page_cfg(page, "remote_management_osp")
+        html, material = await self._get_page(page)
+        doc = await self._get_cgi("remote_management_osp", material, page)
         # La web reenvía usuario/contraseña/puerto, pero al no cambiar no viajan (genForm)
         changes = changed_cfg(doc, {"rm_en": "1" if enabled else "0"})
+        if (
+            changes
+            and enabled
+            and _REMOTE_LOGIN_PAGE_RE.search(html)
+            and not (doc.cfg_value("remote_user") and doc.cfg_value("remote_pwd"))
+        ):
+            raise LiveboxError(
+                "El acceso remoto no tiene usuario o contraseña; defínelos antes en la web "
+                "del router"
+            )
         if changes:
             await self._apply(
                 page,

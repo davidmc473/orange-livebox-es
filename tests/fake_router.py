@@ -45,7 +45,14 @@ LB7_CUSTOMIZE_JS = (
     'data=dev_mac+"/"+((dev_name=="name unavailable")?"":dev_name);'
 )
 LB7_GUEST_JS = "if(f.guest_wifi_key_input.value.trim().length===0){return false;}"
-LB7_PAGE_JS = {"network_customize.htm": LB7_CUSTOMIZE_JS, "wifi_guest.htm": LB7_GUEST_JS}
+LB7_REMOTE_JS = (
+    'if(username==""){AlertOSP(arc.i18n._t("support.remoteaccess.login.error.message"));}'
+)
+LB7_PAGE_JS = {
+    "network_customize.htm": LB7_CUSTOMIZE_JS,
+    "wifi_guest.htm": LB7_GUEST_JS,
+    "advanced_user_remote_access.htm": LB7_REMOTE_JS,
+}
 
 
 def _rand(n: int) -> str:

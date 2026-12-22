@@ -8,10 +8,12 @@
 - [x] T906 Control parental: `macFilter_sch_enable_<n>`
 - [x] T907 Rechazar la activación de la red de invitados sin contraseña
 - [x] T908 Fixtures sintéticas y modo Livebox 7 del router falso
-- [x] T909 ruff y pytest (121 HA + 131 protocolo) limpios
+- [x] T909 ruff y pytest (121 HA + 133 protocolo) limpios
 - [x] T915 Livebox 6 sin cambios: traza de peticiones y órdenes idéntica a la versión anterior (router falso)
 - [x] T910 En vivo: login y lectura
 - [x] T911 En vivo: el teléfono suena, confirmado por el usuario
-- [ ] T914 En vivo: resto de órdenes (WiFi, invitados, acceso remoto, control parental, nombre, reinicio)
+- [x] T916 Rechazar la activación del acceso remoto sin usuario o contraseña
+- [x] T917 En vivo: control parental (bloquear, horario, permitir) y nombre
+- [ ] T914 En vivo: WiFi, invitados, acceso remoto y reinicio
 - [ ] T912 hassfest (se ejecuta en CI)
 - [x] T913 README y contrato HTTP

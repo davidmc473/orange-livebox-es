@@ -622,3 +622,22 @@ async def test_lb6_keeps_its_own_protocol(fake_router, session) -> None:
         None,
         '"02:00:00:00:00:05,Bombilla salón"',
     ]
+
+
+async def test_lb7_remote_access_without_credentials_is_refused(livebox7, session) -> None:
+    """Activarlo sin usuario ni contraseña expondría la administración a Internet."""
+    state, host = livebox7
+    with pytest.raises(LiveboxError, match="usuario o contraseña"):
+        await _client(session, host).async_set_remote_access_enabled(True)
+    assert state.applied == []
+
+
+async def test_lb7_remote_access_on_with_credentials(livebox7, session) -> None:
+    state, host = livebox7
+    state.overrides["remote_management_osp"] = (
+        state.cgi("remote_management_osp")
+        .replace('"327689003000", ""', '"327689003000", "remoteuser"')
+        .replace('"327690003000", ""', '"327690003000", "RemoteSecret-123"')
+    )
+    await _client(session, host).async_set_remote_access_enabled(True)
+    assert state.applied[0]["changes"] == {"983249000000": "1"}
