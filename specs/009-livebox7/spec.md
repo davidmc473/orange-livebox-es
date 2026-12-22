@@ -2,7 +2,7 @@
 
 | Campo   | Valor |
 |---------|-------|
-| Estado  | Implementada. Lectura, teléfono, control parental y nombres validados en vivo; **WiFi, invitados, acceso remoto y reinicio pendientes** (§6) |
+| Estado  | Implementada y validada en vivo (lectura y todas las órdenes) |
 | Fecha   | 2026-12-22 |
 | Equipo  | Livebox 7 (`ARLTFIBRA7`, HW `ARLTLBFIB71.0.0`, FW `05.03.01.019C build5`) |
 | Depende | Specs 001–005, 008 |
@@ -69,7 +69,7 @@ solo tiene 2,4 y 5 GHz.
   diferencias a otro equipo; la página dice siempre qué espera.
 - **`macFilter_sch_enable` no se envía en reglas nuevas.** La web escribe en el índice de la
   regla anterior, que en una regla nueva no existe, así que el campo no viaja. Se replica tal
-  cual (constitución II).
+  cual (constitución II). En vivo, un horario en una regla nueva se aplica aunque el campo valga `0`.
 
 ## 5. Fuera de alcance
 
@@ -84,13 +84,14 @@ solo tiene 2,4 y 5 GHz.
 | Ciclo de lectura completo | Correcto en unos 2 s, con todos los datos |
 | Clientes, tipo de conexión, señal y velocidad | Correctos: 14 conocidos, 10 conectados |
 | Hacer sonar el teléfono, enviado una vez con el driver | Aceptado (HTTP 200) y **el teléfono ha sonado**, confirmado por el usuario |
-| Control parental sobre un dispositivo desconectado: bloquear, horario y permitir | Guardado por el router en los tres casos, incluido `macFilter_sch_enable_0`; al permitir se elimina la regla. No se ha comprobado que el dispositivo pierda Internet |
+| Control parental sobre un dispositivo desconectado: bloquear, horario y permitir | Guardado por el router en los tres casos, incluido `macFilter_sch_enable_0`; al permitir se elimina la regla |
+| Control parental sobre un equipo conectado (un router doméstico por cable) | Con horario y con bloqueo total, 0 de 3 conexiones a Internet; al permitir, 3 de 3. La web del router sigue accesible durante el bloqueo |
 | Renombrar, con el mismo nombre que ya tenía | Guardado por el router (`<MAC>/<nombre>`) |
 | Activar invitados sin contraseña y acceso remoto sin credenciales | Rechazado sin enviar nada |
-| WiFi, invitados con contraseña, acceso remoto con credenciales y reinicio | **Sin probar.** Contrastadas con el JavaScript del router y cubiertas con el router falso |
-
-La spec 006 demostró que el router puede aceptar una orden sin ejecutarla, así que las órdenes
-no se dan por validadas hasta probarlas en el equipo.
+| WiFi principal: apagar y encender | Se apagan las dos bandas y vuelven; los 6 clientes WiFi se reconectan en unos 45 s |
+| Invitados (con contraseña): activar y desactivar | Correcto, sin alterar ningún otro campo |
+| Acceso remoto (con credenciales): desactivar y activar | Correcto, sin alterar ningún otro campo |
+| Reinicio | Router de vuelta en unos 80 s; WAN y teléfono, en unos 2 min |
 
 La orden de renombrar crea una ficha para el dispositivo que ni la web ni la integración
 permiten borrar después.

@@ -6,7 +6,7 @@ La arquitectura admite añadir más modelos Orange. Modelos soportados:
 | Modelo | Firmware probado | Estado |
 |--------|------------------|--------|
 | **Livebox 6 Fibra** (Arcadyan `ARLTFIBRA6`) | `02.03.01.035D build204` | Lectura y control probados en el router |
-| **Livebox 7** (Arcadyan `ARLTFIBRA7`) | `05.03.01.019C build5` | Lectura, teléfono, control parental y nombres probados en el router; WiFi, invitados, acceso remoto y reinicio aún sin probar |
+| **Livebox 7** (Arcadyan `ARLTFIBRA7`) | `05.03.01.019C build5` | Lectura y control probados en el router |
 
 > No es un producto oficial de Orange ni de Arcadyan.
 
