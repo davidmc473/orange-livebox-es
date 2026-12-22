@@ -1,0 +1,18 @@
+addCfg("steer_capability", "1441811000000", "3");
+addCfg("wl_enable24G", "196637000000", "1");
+addCfg("wl_enable5G", "196702000000", "1");
+addCfg("wl_enable6G", "196832000000", "");
+addCfg("wlan_button_disable_wifi", "196608000000", "0");
+addCfg("wl_enable_change", "983266000000", "");
+addCfg("wl_ssid24G", "196673001000", "Livebox7-TEST");
+addCfg("wl_ssid5G", "196739001000", "Livebox7-TEST");
+addCfg("wl_ssid24G3", "196673004000", "Invitado-TEST");
+addCfg("sharedkey24G", "196684001000", "SuperSecretWifiKey");
+addCfg("sharedkey5G", "196750001000", "SuperSecretWifiKey");
+addCfg("wl_radio_mode24G", "196639000000", "gnaxbe");
+addCfg("wl_radio_mode5G", "196704000000", "anacaxbe");
+addCfg("wifi_schedule_enable", "196626000000", "0");
+var curr_channel_24g='6';
+var curr_channel_5g='100';
+var curr_channel_6g='0';
+var gnWpsDevPIN='12345670';

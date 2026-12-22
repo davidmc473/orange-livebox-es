@@ -1,8 +1,12 @@
 # Orange Livebox (España) para Home Assistant
 
 Integración personalizada (HACS) para los routers que Orange instala en España.
-Primer modelo soportado: **Livebox 6 Fibra** (Arcadyan `ARLTFIBRA6`), probado con el
-firmware `02.03.01.035D build204`. La arquitectura admite añadir más modelos Orange.
+La arquitectura admite añadir más modelos Orange. Modelos soportados:
+
+| Modelo | Firmware probado | Estado |
+|--------|------------------|--------|
+| **Livebox 6 Fibra** (Arcadyan `ARLTFIBRA6`) | `02.03.01.035D build204` | Lectura y control probados en el router |
+| **Livebox 7** (Arcadyan `ARLTFIBRA7`) | `05.03.01.019C build5` | Lectura y *Hacer sonar el teléfono* probados en el router; resto del control aún sin probar |
 
 > No es un producto oficial de Orange ni de Arcadyan.
 
@@ -16,7 +20,7 @@ firmware `02.03.01.035D build204`. La arquitectura admite añadir más modelos O
 | **Internet** | Conectividad, IP pública, IPv6, modo WAN, DNS, *conectado desde* |
 | **Fibra (ONT)** | Enlace óptico, potencia RX/TX (dBm), temperatura, tensión y corriente del transceptor, contadores de tramas |
 | **Sistema** | Último arranque, carga de CPU, uso de memoria, nº de dispositivos (total / WiFi / cable), nivel de firewall |
-| **Puertos** | Estado de LAN1–LAN4 con velocidad y dúplex |
+| **Puertos** | Estado de LAN1–LAN4 (Livebox 7: LAN1–LAN3 y 2.5G LAN) con velocidad y dúplex |
 | **WiFi** | Canal 2,4/5 GHz, SSID, **switch WiFi** y **switch WiFi de invitados** |
 | **Acceso remoto** | **Switch** para activar/desactivar el acceso remoto a la web del router (puerto como atributo) |
 | **Teléfono** | Registro de la línea VoIP y botón **Hacer sonar el teléfono** |
@@ -44,7 +48,7 @@ tu Home Assistant y reinicia.
 ### Descubrimiento automático
 
 Home Assistant detecta el Livebox solo (por su nombre en la red y su MAC): aparecerá en
-*Ajustes → Dispositivos y servicios* como **Descubierto: Livebox 6**. Pulsa *Añadir* e
+*Ajustes → Dispositivos y servicios* como **Descubierto: Livebox 6** (o **7**). Pulsa *Añadir* e
 introduce la contraseña de administración.
 
 ### Alta manual
@@ -80,7 +84,10 @@ introduce la contraseña de administración.
   # los días que no indiques quedan permitidos todo el día
   ```
 
-- **Renombrar** en el router, acción `orange_livebox_es.set_device_name`.
+- **Renombrar** en el router, acción `orange_livebox_es.set_device_name`. El Livebox 7 solo
+  admite letras sin acentos, números, espacios, `-` y `_`.
+- **WiFi de invitados**: si no tiene contraseña, defínela primero en la web del router; sin
+  ella, el switch da un error.
 - **Señal y velocidad con histórico**: los sensores *Intensidad de señal* y *Velocidad de
   enlace* de cada dispositivo vienen **deshabilitados**, porque pueden cambiar en cada
   sondeo y harían crecer la base de datos. Actívalos en la página del dispositivo, o varios a
@@ -117,10 +124,11 @@ antiguos) que no tiene sentido importar.
 
 ## Cómo funciona
 
-El Livebox 6 no tiene API pública. La web carga sus datos desde `cgi/cgi_*.js` y cifra
+Estos routers no tienen API pública. La web carga sus datos desde `cgi/cgi_*.js` y cifra
 los formularios con AES-256-CBC usando una clave incrustada en cada página. La
 integración replica ese protocolo sin ejecutar JavaScript. Los detalles están en
-[`specs/001-livebox6-arcadyan/contracts/arcadyan-http.md`](specs/001-livebox6-arcadyan/contracts/arcadyan-http.md).
+[`specs/001-livebox6-arcadyan/contracts/arcadyan-http.md`](specs/001-livebox6-arcadyan/contracts/arcadyan-http.md)
+y las diferencias del Livebox 7 en [`specs/009-livebox7/spec.md`](specs/009-livebox7/spec.md).
 
 ## Desarrollo (SDD)
 
@@ -135,6 +143,7 @@ specs/004-gestion-dispositivos/ acceso a Internet, horarios y nombre de los clie
 specs/005-descubrimiento/      descubrimiento automático (DHCP/ARP)
 specs/007-sensores-dispositivo/ señal y velocidad de enlace por cliente
 specs/008-prueba-telefono/     hacer sonar el teléfono fijo
+specs/009-livebox7/            compatibilidad con el Livebox 7
   spec.md        qué y por qué (historias, requisitos)
   research.md    hallazgos de la ingeniería inversa
   plan.md        diseño técnico y catálogo de entidades
@@ -148,7 +157,7 @@ Estructura del código:
 ```
 custom_components/orange_livebox_es/
   api/                 cliente del router, SIN dependencias de Home Assistant
-    arcadyan/          driver del Livebox 6 (cliente + parser)
+    arcadyan/          driver de los Livebox 6 y 7 (cliente + parser)
     jsparse.py         parser de los CGI JavaScript
     crypto.py          cifrado de formularios
   *.py                 plataformas de Home Assistant

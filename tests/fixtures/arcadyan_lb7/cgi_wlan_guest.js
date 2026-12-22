@@ -1,0 +1,10 @@
+addCfg("ssid_enable24G3", "196670004000", "0");
+addCfg("wl_ssid24G3", "196673004000", "Invitado-TEST");
+addCfg("security_type24G3", "196674004000", "wpa2");
+addCfg("sharedkey24G3", "196684004000", "");
+addCfg("ssid_enable5G3", "196736004000", "0");
+addCfg("wl_ssid5G3", "196739004000", "Invitado-TEST");
+addCfg("security_type5G3", "196740004000", "wpa2");
+addCfg("sharedkey5G3", "196750004000", "");
+addCfg("ssid_enable5G_H3", "196800004000", "");
+var gnMode11axBlocked='0';

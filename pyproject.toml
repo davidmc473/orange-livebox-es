@@ -1,7 +1,7 @@
 [project]
 name = "orange-livebox-es"
 version = "0.1.0"
-description = "Integración de Home Assistant para routers Orange España (Livebox 6)"
+description = "Integración de Home Assistant para routers Orange España (Livebox 6 y 7)"
 requires-python = ">=3.13"
 license = { text = "MIT" }
 

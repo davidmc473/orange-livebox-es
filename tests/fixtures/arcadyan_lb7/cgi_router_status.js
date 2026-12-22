@@ -1,0 +1,11 @@
+var hardware_model="ARLTFIBRA7";
+var runtime_code_version="05.03.01.019C build5";
+var boot_code_version="SAHBL_1.0.1";
+var adsl_code_version="0.0";
+var hardware_version="ARLTLBFIB71.0.0";
+var firmware_version="05.03.01.019C";
+var firmware_sub_version="build5";
+var serial_number="ARLT00TEST07";
+var gpon_sn="ARLT00TEST07";
+var uptime="95548.90";
+uptime=(uptime!="")?parseInt(uptime):0;

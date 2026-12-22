@@ -25,6 +25,7 @@ from ..models import (
 
 MODEL_NAMES = {
     "ARLTFIBRA6": "Livebox 6",
+    "ARLTFIBRA7": "Livebox 7",
     "ARPLUS6": "Livebox+ 6",
 }
 MANUFACTURERS = {"ARLT": "Arcadyan"}
@@ -248,6 +249,7 @@ def parse_optical(docs: Mapping[str, JsDocument]) -> OpticalStatus | None:
 #: español anuncia «2.5G LAN» y un 6.º puerto que físicamente no existen.
 LAN_PORTS_BY_MODEL: dict[str, tuple[int, ...]] = {
     "ARLTFIBRA6": (1, 2, 3, 4),
+    "ARLTFIBRA7": (1, 2, 3, 4),  # LAN1-LAN3 y «2.5G LAN»
 }
 
 
@@ -329,7 +331,8 @@ def parse_remote_access(docs: Mapping[str, JsDocument]) -> RemoteAccess | None:
 
 
 def parse_firewall_level(docs: Mapping[str, JsDocument]) -> str | None:
-    firewall = docs.get("firewall_main")
+    # El Livebox 7 no tiene firewall_main; infoInternet declara los mismos datos
+    firewall = docs.get("firewall_main") or docs.get("infoInternet")
     if firewall is None:
         return None
     if _flag(firewall.cfg_value("firewall_enable")) is False:

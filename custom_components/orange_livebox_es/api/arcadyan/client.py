@@ -1,6 +1,8 @@
-"""Cliente HTTP para la web Arcadyan del Livebox 6 de Orange España.
+"""Cliente HTTP para la web Arcadyan de los Livebox 6 y 7 de Orange España.
 
-Protocolo documentado en ``specs/001-livebox6-arcadyan/contracts/arcadyan-http.md``.
+Protocolo documentado en ``specs/001-livebox6-arcadyan/contracts/arcadyan-http.md``; las
+diferencias del Livebox 7, en ``specs/009-livebox7/spec.md``. Se detectan por lo que declara
+cada página o CGI, no por el modelo.
 """
 
 from __future__ import annotations
@@ -16,7 +18,13 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from ..base import Feature, LiveboxClient
-from ..crypto import PageMaterial, extract_page_material, login_field
+from ..crypto import (
+    PageMaterial,
+    extract_login_salt,
+    extract_page_material,
+    login_field,
+    salted_login_field,
+)
 from ..exceptions import (
     CannotConnect,
     InvalidAuth,
@@ -54,6 +62,11 @@ POLL_CGIS: tuple[str, ...] = (
     "firewall_mac_filter",
 )
 
+#: CGI que un modelo no tiene: no se piden, porque el router corta la conexión (FR-904)
+MISSING_CGIS: dict[str, frozenset[str]] = {
+    "ARLTFIBRA7": frozenset({"firewall_main"}),
+}
+
 #: CGI imprescindibles: si fallan, el ciclo falla
 REQUIRED_CGIS = frozenset({"router_status", "info"})
 
@@ -74,10 +87,21 @@ SETTLE_SECONDS: dict[str, float] = {
 }
 #: caracteres que la web no admite en el nombre de un dispositivo
 INVALID_NAME_CHARS = "'\"\\/&`$"
+#: Livebox 7: ``network_customize.htm`` solo admite estos caracteres en el nombre…
+_ASCII_NAME_PAGE_RE = re.compile(r"\[_A-Za-z0-9\\- \]")
+_ASCII_NAME_RE = re.compile(r"[_A-Za-z0-9\- ]+")
+#: … y envía ``MAC/nombre`` en vez de ``"MAC,nombre"``
+_SLASH_NAME_PAGE_RE = re.compile(r"""dev_mac\s*\+\s*["']/["']\s*\+""")
+#: Livebox 7: ``wifi_guest.htm`` no deja activar la red de invitados sin contraseña
+_GUEST_KEY_PAGE_RE = re.compile(r"guest_wifi_key_input\.value\.trim\(\)\.length\s*===\s*0")
+#: tipos de seguridad WiFi que no llevan contraseña
+KEYLESS_SECURITY = frozenset({"open", "owe"})
 DEFAULT_SETTLE_SECONDS = 5.0
 #: espera antes del único reintento de una orden cortada con la sesión válida (FR-308)
 BUSY_RETRY_DELAY = 10.0
 
+_PASSWORD_FIELD = "cnlvd2xh"
+_USERNAME_FIELD = "dfr597hf"
 _GUI_CHECK_FIELD = "805443298771"
 _GUI_CHECK_RE = re.compile(r'addCfg\("gui_cehck_token",\s*"\d+",\s*"(\d+)"\)')
 _GUI_CHECK_FIELD_RE = re.compile(
@@ -97,7 +121,7 @@ def is_arcadyan_login_page(html: str, server_header: str | None) -> bool:
 
 
 class ArcadyanLiveboxClient(LiveboxClient):
-    """Driver para routers Orange ES con web Arcadyan (Livebox 6 / Livebox+)."""
+    """Driver para routers Orange ES con web Arcadyan (Livebox 6 / Livebox+ / Livebox 7)."""
 
     driver = DRIVER
     #: ajustables en tests
@@ -227,8 +251,8 @@ class ArcadyanLiveboxClient(LiveboxClient):
             referer="login.htm",
             data={
                 "httoken": material.token,
-                "cnlvd2xh": login_field(self.password, material),
-                "dfr597hf": login_field(self.username, material),
+                _PASSWORD_FIELD: _login_value(body, _PASSWORD_FIELD, self.password, material),
+                _USERNAME_FIELD: _login_value(body, _USERNAME_FIELD, self.username, material),
             },
         )
         cookie = resp.cookies.get("SID")
@@ -319,6 +343,9 @@ class ArcadyanLiveboxClient(LiveboxClient):
         _, material = await self._get_page(page)
         docs: dict[str, JsDocument] = {}
         for name in names:
+            model = docs["router_status"].var("hardware_model") if "router_status" in docs else None
+            if name in MISSING_CGIS.get(str(model), ()):
+                continue
             try:
                 docs[name] = await self._get_cgi(name, material, page)
             except CannotConnect as err:
@@ -468,11 +495,16 @@ class ArcadyanLiveboxClient(LiveboxClient):
     async def _set_guest_wifi_enabled(self, enabled: bool) -> None:
         value = "1" if enabled else "0"
         page = "wifi_guest.htm"
-        material, doc = await self._page_cfg(page, "wlan_guest")
+        html, material = await self._get_page(page)
+        doc = await self._get_cgi("wlan_guest", material, page)
         # Solo cuentan las bandas reales; 5G_H (sin radio en este modelo) se envía como
         # hace la web, pero no justifica por sí sola una escritura
         if not changed_cfg(doc, {"ssid_enable24G3": value, "ssid_enable5G3": value}):
             return
+        if enabled and _GUEST_KEY_PAGE_RE.search(html) and _guest_key_missing(doc):
+            raise LiveboxError(
+                "La WiFi de invitados no tiene contraseña; defínela antes en la web del router"
+            )
         changes = changed_cfg(
             doc, {"ssid_enable24G3": value, "ssid_enable5G3": value, "ssid_enable5G_H3": value}
         )
@@ -517,6 +549,12 @@ class ArcadyanLiveboxClient(LiveboxClient):
             (n for n in slots if normalize_mac(doc.cfg_value(f"macFilter_mac_{n}")) == target),
             None,
         )
+        # Livebox 7: marca de «horario» de la regla. Como la web, solo se toca en las que ya
+        # existen; donde no se declara, ``changed_cfg`` la omite
+        sch_enable = {}
+        if slot is not None:
+            scheduled = schedule is not None and any(day.strip("0") for day in schedule)
+            sch_enable = {f"macFilter_sch_enable_{slot}": "1" if scheduled else "0"}
         if schedule is None:
             if slot is None:
                 return  # ya está permitido siempre
@@ -524,6 +562,7 @@ class ArcadyanLiveboxClient(LiveboxClient):
                 f"macFilter_enable_{slot}": "0",
                 f"macFilter_mac_{slot}": "",
                 **{f"macFilter_sch_{slot}_{day}": "" for day in range(days)},
+                **sch_enable,
             }
         else:
             if len(schedule) != days:
@@ -539,6 +578,7 @@ class ArcadyanLiveboxClient(LiveboxClient):
                 f"macFilter_enable_{slot}": "1",
                 f"macFilter_mac_{slot}": target,
                 **{f"macFilter_sch_{slot}_{day}": schedule[day].upper() for day in range(days)},
+                **sch_enable,
             }
         changes = changed_cfg(doc, wanted)
         if changes:
@@ -566,7 +606,13 @@ class ArcadyanLiveboxClient(LiveboxClient):
         if target is None:
             raise LiveboxError(f"MAC no válida: {mac!r}")
         page = "network_customize.htm"
-        material, doc = await self._page_cfg(page, "clients")
+        html, material = await self._get_page(page)
+        if _ASCII_NAME_PAGE_RE.search(html) and not _ASCII_NAME_RE.fullmatch(name):
+            raise LiveboxError(
+                "Este router solo admite letras sin acentos, números, espacios, «-» y «_» "
+                "en el nombre"
+            )
+        doc = await self._get_cgi("clients", material, page)
         slots = sorted(
             int(key.removeprefix("client_mac"))
             for key in doc.cfg
@@ -595,7 +641,9 @@ class ArcadyanLiveboxClient(LiveboxClient):
                 page,
                 "ui_add_pclist",
                 changes,
-                action_params=f'"{target},{name}"',
+                action_params=(
+                    f"{target}/{name}" if _SLASH_NAME_PAGE_RE.search(html) else f'"{target},{name}"'
+                ),
                 submit_button="network_connected.htm",
                 material=material,
             )
@@ -628,6 +676,21 @@ def changed_cfg(doc: JsDocument, wanted: Mapping[str, str]) -> dict[str, str]:
         if entry is not None and entry.value != value:
             changes[entry.id] = value
     return changes
+
+
+def _guest_key_missing(doc: JsDocument) -> bool:
+    """La red de invitados exige contraseña y no la tiene (la web no deja activarla)."""
+    security = doc.cfg_value("security_type24G3")
+    key = doc.cfg_value("sharedkey24G3")
+    return bool(security) and security not in KEYLESS_SECURITY and key is not None and not key
+
+
+def _login_value(html: str, field: str, value: str, material: PageMaterial) -> str:
+    """Valor de un campo de login según el esquema que use la página (spec 009)."""
+    salt = extract_login_salt(html, field)
+    if salt is None:
+        return login_field(value, material)
+    return salted_login_field(value, salt, material)
 
 
 def _base_url(host: str) -> str:

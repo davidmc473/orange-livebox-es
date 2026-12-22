@@ -98,3 +98,27 @@ def login_field(value: str, material: PageMaterial) -> str:
     """Campo de login: ``do_encode(btoa(rand32 + " " + md5hex(btoa(valor))))``."""
     digest = hashlib.md5(_btoa(value).encode("ascii"), usedforsecurity=False).hexdigest()
     return material.encode(_btoa(f"{random_token()} {digest}"))
+
+
+def _arc_md5(value: str) -> str:
+    """``ArcMD5`` de la web que, pese al nombre, es ``sha512hex(md5hex(valor))``."""
+    digest = hashlib.md5(value.encode("latin-1"), usedforsecurity=False).hexdigest()
+    return hashlib.sha512(digest.encode("ascii")).hexdigest()
+
+
+def extract_login_salt(html: str, field: str) -> str | None:
+    """Sal de un solo uso que ``login.htm`` incrusta para ``field`` (Livebox 7).
+
+    ``None`` si la página usa el esquema sin sal (Livebox 6).
+    """
+    match = re.search(
+        rf"\b{re.escape(field)}\.value\s*=\s*do_encode\(\s*window\.btoa\(\s*"
+        r"do_encode\(\s*['\"](\d+)['\"]\s*\+",
+        html,
+    )
+    return match.group(1) if match else None
+
+
+def salted_login_field(value: str, salt: str, material: PageMaterial) -> str:
+    """Campo de login con sal: ``do_encode(btoa(ArcMD5(sal + btoa(valor))))``."""
+    return material.encode(_btoa(_arc_md5(salt + _btoa(value))))

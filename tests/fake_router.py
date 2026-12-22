@@ -3,6 +3,8 @@
 Reproduce el comportamiento observado en el Livebox 6 real (contracts/arcadyan-http.md):
 material criptográfico por página, login cifrado, cookie SID, Referer obligatorio en los
 CGI (si falta → 404), bloqueo tras 3 fallos y ``apply_abstract.cgi`` cifrado.
+
+Con ``livebox7=True`` imita las diferencias del Livebox 7 (specs/009-livebox7/spec.md).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from aiohttp import web
 from custom_components.orange_livebox_es.api.crypto import PageMaterial, aes_decode
 
 FIXTURES = Path(__file__).parent / "fixtures" / "arcadyan"
+FIXTURES_LB7 = Path(__file__).parent / "fixtures" / "arcadyan_lb7"
 GIF_PREFIX = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 GUI_CHECK_TOKEN = "2031700051"
 SERVER = "Arcadyan httpd 1.0"
@@ -36,6 +39,13 @@ PAGES = {
     "network_customize.htm",
     "phones.htm",
 }
+#: fragmentos literales de las páginas del Livebox 7 que cambian el protocolo
+LB7_CUSTOMIZE_JS = (
+    r"let regDevName=/^([_A-Za-z0-9\- ])+$/;"
+    'data=dev_mac+"/"+((dev_name=="name unavailable")?"":dev_name);'
+)
+LB7_GUEST_JS = "if(f.guest_wifi_key_input.value.trim().length===0){return false;}"
+LB7_PAGE_JS = {"network_customize.htm": LB7_CUSTOMIZE_JS, "wifi_guest.htm": LB7_GUEST_JS}
 
 
 def _rand(n: int) -> str:
@@ -44,6 +54,14 @@ def _rand(n: int) -> str:
 
 def _md5_b64(value: str) -> str:
     return hashlib.md5(base64.b64encode(value.encode()), usedforsecurity=False).hexdigest()
+
+
+def _lb7_digest(salt: str, value: str) -> str:
+    """``do_encode(sal+btoa(valor),true)`` = sha512hex(md5hex(…))."""
+    salted = salt.encode() + base64.b64encode(value.encode())
+    return hashlib.sha512(
+        hashlib.md5(salted, usedforsecurity=False).hexdigest().encode()
+    ).hexdigest()
 
 
 @dataclass
@@ -72,6 +90,10 @@ class FakeRouterState:
     gui_check_token: str = GUI_CHECK_TOKEN
     busy_until: float = 0.0
     dropped_busy: int = 0
+    #: imita un Livebox 7 en vez de un Livebox 6
+    livebox7: bool = False
+    #: token de login.htm → (sal del usuario, sal de la contraseña)
+    login_salts: dict[str, tuple[str, str]] = field(default_factory=dict)
 
     def new_material(self) -> PageMaterial:
         material = PageMaterial(key=_rand(32), iv=_rand(16), token=str(secrets.randbelow(10**10)))
@@ -91,17 +113,18 @@ class FakeRouterState:
     def cgi(self, name: str) -> str | None:
         if name in self.overrides:
             return self.overrides[name]
-        path = FIXTURES / f"cgi_{name}.js"
+        path = (FIXTURES_LB7 if self.livebox7 else FIXTURES) / f"cgi_{name}.js"
         return path.read_text(encoding="utf-8") if path.exists() else None
 
 
-def _page_html(material: PageMaterial, extra: str = "") -> str:
+def _page_html(material: PageMaterial, extra: str = "", model: str = "6") -> str:
     payload = base64.b64encode((material.key + material.iv + material.token).encode()).decode()
     return (
         "<!DOCTYPE html><html><head>"
         '<script type="text/javascript" src="js/arc-crypt.js"></script>'
         f"<script>{extra}</script></head><body>"
-        '<div id="header-logo-livebox" style="background-image:url(images/Livebox_6.png)"></div>'
+        '<div id="header-logo-livebox" '
+        f'style="background-image:url(images/Livebox_{model}.png)"></div>'
         '<form name="tF2" action="/cgi-bin/login.exe"></form>'
         '<script>document.tF2.action="login.cgi";</script>'
         f'<img title=spacer src="{GIF_PREFIX}{payload}" border=0></body></html>'
@@ -128,9 +151,41 @@ def build_app(state: FakeRouterState) -> web.Application:
         state.requests.append("GET login.htm")
         material = state.new_material()
         extra = f"var remaining_time=parseInt('{state.lock_seconds}');"
+        if state.livebox7:
+            user_salt, pwd_salt = (str(secrets.randbelow(10**64)) for _ in range(2))
+            state.login_salts[material.token] = (user_salt, pwd_salt)
+            # La página real conserva el esquema antiguo y lo pisa con el de la sal
+            for name, source, salt in (
+                ("dfr597hf", "document.tF2.ui_user.value", user_salt),
+                ("cnlvd2xh", "pwd", pwd_salt),
+            ):
+                extra += (
+                    f"document.tF2.{name}.value=do_encode(window.btoa(generatepassword()"
+                    f'+" "+arc.crypt.md5.hex(window.btoa({source}))));\n'
+                    f"document.tF2.{name}.value=do_encode(window.btoa(do_encode('{salt}'"
+                    f"+window.btoa({source}),true)));\n"
+                )
         return web.Response(
-            text=_page_html(material, extra), content_type="text/html", headers={"Server": SERVER}
+            text=_page_html(material, extra, "7" if state.livebox7 else "6"),
+            content_type="text/html",
+            headers={"Server": SERVER},
         )
+
+    def _credentials_ok(form: Any, material: PageMaterial) -> bool:
+        user, pwd = str(form["dfr597hf"]), str(form["cnlvd2xh"])
+        if state.livebox7:
+            user_salt, pwd_salt = state.login_salts.pop(material.token)
+            return all(
+                base64.b64decode(aes_decode(value, material.key, material.iv)).decode()
+                == _lb7_digest(salt, expected)
+                for value, salt, expected in (
+                    (user, user_salt, state.username),
+                    (pwd, pwd_salt, state.password),
+                )
+            )
+        return _decode_login_field(user, material) == _md5_b64(
+            state.username
+        ) and _decode_login_field(pwd, material) == _md5_b64(state.password)
 
     async def login_cgi(request: web.Request) -> web.Response:
         state.login_posts += 1
@@ -141,9 +196,7 @@ def build_app(state: FakeRouterState) -> web.Application:
         if state.reject_next_logins > 0:
             state.reject_next_logins -= 1
             return _redirect("/login.htm?err=1")
-        user_ok = _decode_login_field(str(form["dfr597hf"]), material) == _md5_b64(state.username)
-        pwd_ok = _decode_login_field(str(form["cnlvd2xh"]), material) == _md5_b64(state.password)
-        if not (user_ok and pwd_ok):
+        if not _credentials_ok(form, material):
             state.failed_logins += 1
             if state.failed_logins >= 3:
                 state.lock_seconds = 60
@@ -165,7 +218,8 @@ def build_app(state: FakeRouterState) -> web.Application:
             return web.Response(status=404)
         if not _authed(request):
             return _redirect("/login.htm")
-        return web.Response(text=_page_html(state.new_material()), content_type="text/html")
+        extra = LB7_PAGE_JS.get(name, "") if state.livebox7 else ""
+        return web.Response(text=_page_html(state.new_material(), extra), content_type="text/html")
 
     async def cgi(request: web.Request) -> web.Response:
         name = request.match_info["name"]
@@ -178,7 +232,8 @@ def build_app(state: FakeRouterState) -> web.Application:
             return web.Response(status=404)
         body = state.cgi(name)
         if body is None:
-            return web.Response(status=404)
+            # El Livebox 7 corta la conexión con los CGI que no tiene
+            return _drop(request) if state.livebox7 else web.Response(status=404)
         return web.Response(text=body, content_type="application/x-javascript")
 
     def _drop(request: web.Request) -> web.Response:
