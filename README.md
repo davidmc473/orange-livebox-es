@@ -1,6 +1,6 @@
 # Orange Livebox (España) para Home Assistant
 
-Integración personalizada (HACS) para los routers que Orange instala en España.
+Integración personalizada para los routers que Orange instala en España.
 La arquitectura admite añadir más modelos Orange. Modelos soportados:
 
 | Modelo | Firmware probado | Estado |
@@ -32,7 +32,21 @@ redactados.
 
 ## Instalación
 
-### HACS (repositorio personalizado)
+### Marketplace (Home Assistant 2026.11 o posterior)
+
+Desde la versión 2026.11, HACS forma parte de Home Assistant con el nombre de **Marketplace**.
+
+1. En *Ajustes → Marketplace*, elige arriba a la derecha la opción de añadir desde un enlace
+   (*Add from link*).
+2. Pega `https://github.com/davidmc473/orange-livebox-es` y añádelo. Si aún no has conectado
+   tu cuenta de GitHub, te lo pedirá.
+3. Abre **Orange Livebox (España)** en la lista, instálala y reinicia Home Assistant si te lo
+   pide.
+
+Las versiones nuevas aparecen en *Ajustes → Actualizaciones*. Si ya la tenías instalada con
+HACS, se conserva al actualizar Home Assistant.
+
+### HACS (Home Assistant anterior a 2026.11)
 
 1. HACS → ⋮ → *Repositorios personalizados* → `https://github.com/davidmc473/orange-livebox-es`,
    tipo *Integración*.
@@ -41,7 +55,7 @@ redactados.
 ### Manual
 
 Copia `custom_components/orange_livebox_es` en la carpeta `config/custom_components/` de
-tu Home Assistant y reinicia.
+tu Home Assistant y reinicia. Así no recibirás avisos de versiones nuevas.
 
 ## Configuración
 
