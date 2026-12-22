@@ -6,7 +6,7 @@ La arquitectura admite añadir más modelos Orange. Modelos soportados:
 | Modelo | Firmware probado | Estado |
 |--------|------------------|--------|
 | **Livebox 6 Fibra** (Arcadyan `ARLTFIBRA6`) | `02.03.01.035D build204` | Lectura y control probados en el router |
-| **Livebox 7** (Arcadyan `ARLTFIBRA7`) | `05.03.01.019C build5` | Lectura y *Hacer sonar el teléfono* probados en el router; resto del control aún sin probar |
+| **Livebox 7** (Arcadyan `ARLTFIBRA7`) | `05.03.01.019C build5` | Lectura, teléfono, control parental y nombres probados en el router; WiFi, invitados, acceso remoto y reinicio aún sin probar |
 
 > No es un producto oficial de Orange ni de Arcadyan.
 
@@ -87,7 +87,8 @@ introduce la contraseña de administración.
 - **Renombrar** en el router, acción `orange_livebox_es.set_device_name`. El Livebox 7 solo
   admite letras sin acentos, números, espacios, `-` y `_`.
 - **WiFi de invitados**: si no tiene contraseña, defínela primero en la web del router; sin
-  ella, el switch da un error.
+  ella, el switch da un error. En el Livebox 7 pasa lo mismo con el **acceso remoto** si no
+  tiene usuario y contraseña.
 - **Señal y velocidad con histórico**: los sensores *Intensidad de señal* y *Velocidad de
   enlace* de cada dispositivo vienen **deshabilitados**, porque pueden cambiar en cada
   sondeo y harían crecer la base de datos. Actívalos en la página del dispositivo, o varios a

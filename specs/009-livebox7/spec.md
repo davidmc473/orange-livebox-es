@@ -2,7 +2,7 @@
 
 | Campo   | Valor |
 |---------|-------|
-| Estado  | Implementada. Lectura y timbre del teléfono validados en vivo; **resto de órdenes pendientes** (§6) |
+| Estado  | Implementada. Lectura, teléfono, control parental y nombres validados en vivo; **WiFi, invitados, acceso remoto y reinicio pendientes** (§6) |
 | Fecha   | 2026-12-22 |
 | Equipo  | Livebox 7 (`ARLTFIBRA7`, HW `ARLTLBFIB71.0.0`, FW `05.03.01.019C build5`) |
 | Depende | Specs 001–005, 008 |
@@ -41,10 +41,12 @@ solo tiene 2,4 y 5 GHz.
 2. Las entidades son las mismas que en el Livebox 6, con los puertos LAN1–LAN3 y 2.5G LAN.
 3. El Livebox 6 sigue funcionando igual.
 
-### US22 — No dejar la red de invitados en un estado que la web impide (P1)
+### US22 — No dejar el router en un estado inseguro que la web impide (P1)
 **Aceptación**
 1. Si la red de invitados exige contraseña y no tiene, activarla desde HA da un error claro y
    no envía nada. La web tampoco lo permite.
+2. Lo mismo con el acceso remoto si no tiene usuario o contraseña: activarlo expondría la
+   administración del router a Internet.
 
 ## 3. Requisitos
 
@@ -57,6 +59,7 @@ solo tiene 2,4 y 5 GHz.
 | FR-905 | El formato y los caracteres al renombrar se eligen por lo que declara `network_customize.htm`. |
 | FR-906 | `macFilter_sch_enable_<n>` se actualiza en las reglas existentes: `1` con horario, `0` al bloquear o permitir. |
 | FR-907 | Si `wifi_guest.htm` comprueba que haya contraseña, activar la red de invitados se rechaza cuando `security_type24G3` no es `open` ni `owe` y `sharedkey24G3` está vacío. |
+| FR-909 | Si `advanced_user_remote_access.htm` comprueba el usuario, activar el acceso remoto se rechaza cuando `remote_user` o `remote_pwd` están vacíos. |
 | FR-908 | El Livebox 6 recibe exactamente las mismas peticiones y órdenes que antes de esta spec. |
 
 ## 4. Decisiones
@@ -81,10 +84,13 @@ solo tiene 2,4 y 5 GHz.
 | Ciclo de lectura completo | Correcto en unos 2 s, con todos los datos |
 | Clientes, tipo de conexión, señal y velocidad | Correctos: 14 conocidos, 10 conectados |
 | Hacer sonar el teléfono, enviado una vez con el driver | Aceptado (HTTP 200) y **el teléfono ha sonado**, confirmado por el usuario |
-| Resto de órdenes (WiFi, invitados, acceso remoto, control parental, nombre, reinicio) | **Sin probar.** Contrastadas con el JavaScript del router y cubiertas con el router falso |
+| Control parental sobre un dispositivo desconectado: bloquear, horario y permitir | Guardado por el router en los tres casos, incluido `macFilter_sch_enable_0`; al permitir se elimina la regla. No se ha comprobado que el dispositivo pierda Internet |
+| Renombrar, con el mismo nombre que ya tenía | Guardado por el router (`<MAC>/<nombre>`) |
+| Activar invitados sin contraseña y acceso remoto sin credenciales | Rechazado sin enviar nada |
+| WiFi, invitados con contraseña, acceso remoto con credenciales y reinicio | **Sin probar.** Contrastadas con el JavaScript del router y cubiertas con el router falso |
 
 La spec 006 demostró que el router puede aceptar una orden sin ejecutarla, así que las órdenes
 no se dan por validadas hasta probarlas en el equipo.
 
-Renombrar no se probó porque el router no tenía ningún nombre personalizado: la orden crea una
-ficha para el dispositivo, y ni la web ni la integración permiten borrarla después.
+La orden de renombrar crea una ficha para el dispositivo que ni la web ni la integración
+permiten borrar después.
