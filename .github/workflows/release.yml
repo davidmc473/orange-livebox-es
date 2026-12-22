@@ -1,0 +1,23 @@
+name: Release
+
+# Publica una release al subir una etiqueta anotada; su mensaje son las notas:
+#   git tag -a v0.3.0 && git push origin v0.3.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - run: |
+          sha=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md
