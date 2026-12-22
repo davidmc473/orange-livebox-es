@@ -16,6 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures" / "arcadyan"
+FIXTURES_LB7 = Path(__file__).parent / "fixtures" / "arcadyan_lb7"
 sys.path.insert(0, str(ROOT))
 
 try:
@@ -48,19 +49,24 @@ def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool 
     return None
 
 
-def load_fixture_docs() -> dict:
+def load_fixture_docs(directory: Path = FIXTURES) -> dict:
     """CGI de las fixtures ya parseados, por nombre."""
     from custom_components.orange_livebox_es.api.jsparse import parse_js
 
     return {
         path.stem.removeprefix("cgi_"): parse_js(path.read_text(encoding="utf-8"))
-        for path in FIXTURES.glob("cgi_*.js")
+        for path in directory.glob("cgi_*.js")
     }
 
 
 @pytest.fixture
 def fixture_docs() -> dict:
     return load_fixture_docs()
+
+
+@pytest.fixture
+def lb7_docs() -> dict:
+    return load_fixture_docs(FIXTURES_LB7)
 
 
 @pytest.fixture

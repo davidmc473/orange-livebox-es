@@ -202,9 +202,38 @@ def test_access_mac_and_device_type(fixture_docs: dict) -> None:
 
 
 def test_lan_ports_unknown_model_uses_all_named_ports(fixture_docs: dict) -> None:
-    """Modelo no catalogado (p. ej. un Livebox 7: 3 × 1G + 1 × 2,5G): todos los puertos con
-    nombre, en lugar de suponer los del Livebox 6."""
-    fixture_docs["router_status"].vars["hardware_model"] = "ARLTFIBRA7"
+    """Modelo no catalogado: todos los puertos con nombre, en lugar de suponer los del
+    Livebox 6."""
+    fixture_docs["router_status"].vars["hardware_model"] = "ARLTFIBRA99"
     ports = build_router_data(fixture_docs).lan_ports
     assert [p.name for p in ports] == ["LAN1", "LAN2", "LAN3", "LAN4", "2.5G LAN"]
     assert ports[4].speed_mbps == 2500
+
+
+# --- Spec 009: Livebox 7 ------------------------------------------------------------------
+
+
+def test_livebox7(lb7_docs: dict) -> None:
+    data = build_router_data(lb7_docs)
+    assert data.device.model == "Livebox 7"
+    assert data.device.model_id == "ARLTFIBRA7"
+    assert data.device.firmware_version == "05.03.01.019C build5"
+    assert data.wan.connected is True
+    assert data.firewall_level == "medium"  # sin cgi_firewall_main
+    assert data.wifi is not None and data.wifi.enabled is True
+    assert data.remote_access is not None and data.remote_access.enabled is False
+    assert {d.connection for d in data.connected_devices} == {
+        ConnectionType.ETHERNET,
+        ConnectionType.WIFI_5GHZ,
+    }
+
+
+def test_livebox7_lan_ports(lb7_docs: dict) -> None:
+    ports = build_router_data(lb7_docs).lan_ports
+    assert [(p.index, p.name) for p in ports] == [
+        (1, "LAN1"),
+        (2, "LAN2"),
+        (3, "LAN3"),
+        (4, "2.5G LAN"),
+    ]
+    assert ports[3].speed_mbps == 2500

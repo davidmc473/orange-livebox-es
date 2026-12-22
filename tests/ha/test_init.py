@@ -29,11 +29,13 @@ from custom_components.orange_livebox_es.api import (
     LiveboxError,
     SessionConflict,
 )
+from custom_components.orange_livebox_es.api.arcadyan.parser import build_router_data
 from custom_components.orange_livebox_es.const import CONF_TRACK_NEW_DEVICES, DOMAIN
 from custom_components.orange_livebox_es.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 
+from ..conftest import FIXTURES_LB7, load_fixture_docs
 from .conftest import SERIAL, FakeClient
 
 
@@ -677,3 +679,25 @@ async def test_ring_button_works_while_yielding_session(
     await hass.services.async_call("button", "press", {ATTR_ENTITY_ID: button}, blocking=True)
     assert "ring_test" in mock_client.calls
     assert not coordinator.yielding
+
+
+# --- Spec 009: Livebox 7 ------------------------------------------------------------------
+
+
+async def test_livebox7_entities(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
+) -> None:
+    mock_client.data = build_router_data(load_fixture_docs(FIXTURES_LB7))
+    serial = mock_client.data.device.serial_number
+    hass.config_entries.async_update_entry(config_entry, unique_id=serial)
+    await _setup(hass, config_entry)
+
+    devices = dr.async_get(hass).async_get_devices(
+        identifiers={(DOMAIN, serial)}, config_entry_id=config_entry.entry_id
+    )
+    assert [(d.model, d.model_id) for d in devices] == [("Livebox 7", "ARLTFIBRA7")]
+    port = hass.states.get(_entity_id(hass, "binary_sensor", f"{serial}_lan_port_4"))
+    assert port is not None and port.state == STATE_ON
+    assert "2.5G LAN" in port.name
+    firewall = hass.states.get(_entity_id(hass, "sensor", f"{serial}_firewall_level"))
+    assert firewall is not None and firewall.state == "medium"

@@ -481,3 +481,144 @@ async def test_probe_other_arcadyan_router_is_not_livebox(session) -> None:
     assert probe.driver == "arcadyan"
     assert probe.is_livebox is False
     assert probe.model is None
+
+
+# --- Spec 009: Livebox 7 ------------------------------------------------------------------
+
+LB7_PRINTER = "02:00:00:00:07:01"  # con regla de horario en el hueco 0
+LB7_PHONE = "02:00:00:00:07:02"  # sin regla ni nombre personalizado
+
+
+@pytest.fixture
+def livebox7(fake_router) -> tuple:
+    state, host = fake_router
+    state.livebox7 = True
+    return state, host
+
+
+async def test_lb7_probe_login_and_data(livebox7, session) -> None:
+    state, host = livebox7
+    assert (await async_probe_router(session, host)).model == "Livebox 7"
+    data = await _client(session, host).async_get_data()
+    assert data.device.model == "Livebox 7"
+    assert data.firewall_level == "medium"
+    assert state.login_posts == 1 and state.failed_logins == 0
+    # pedir un CGI que no existe hace que el router corte la conexión
+    assert "GET cgi_firewall_main" not in state.requests
+
+
+async def test_lb7_wrong_password(livebox7, session) -> None:
+    state, host = livebox7
+    with pytest.raises(InvalidAuth):
+        await _client(session, host, password="mal").async_login()
+    assert state.failed_logins == 1
+
+
+async def test_lb7_guest_wifi_without_key_is_refused(livebox7, session) -> None:
+    """La web no deja activar la red de invitados sin contraseña."""
+    state, host = livebox7
+    with pytest.raises(LiveboxError, match="contraseña"):
+        await _client(session, host).async_set_guest_wifi_enabled(True)
+    assert state.applied == []
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('"196684004000", ""', '"196684004000", "GuestSecretKey"'),
+        (
+            '"security_type24G3", "196674004000", "wpa2"',
+            '"security_type24G3", "196674004000", "owe"',
+        ),
+    ],
+    ids=["con-clave", "sin-seguridad"],
+)
+async def test_lb7_guest_wifi_on(livebox7, session, old: str, new: str) -> None:
+    state, host = livebox7
+    original = state.cgi("wlan_guest")
+    assert old in original
+    state.overrides["wlan_guest"] = original.replace(old, new)
+    await _client(session, host).async_set_guest_wifi_enabled(True)
+    assert state.applied[0]["changes"] == {
+        "196670004000": "1",
+        "196736004000": "1",
+        "196800004000": "1",
+    }
+
+
+async def test_lb7_rename_uses_slash_format(livebox7, session) -> None:
+    state, host = livebox7
+    await _client(session, host).async_set_device_name(LB7_PHONE, "Movil de Ana")
+    assert state.applied[0]["action"] == "ui_add_pclist"
+    assert state.applied[0]["action_params"] == f"{LB7_PHONE}/Movil de Ana"
+    assert state.applied[0]["changes"] == {
+        "983254002000": "Movil de Ana",
+        "983255002000": LB7_PHONE,
+        "983256002000": "desktop",
+    }
+
+
+@pytest.mark.parametrize("bad", ["Móvil", "tele (salón)", "a.b"])
+async def test_lb7_rename_rejects_what_the_web_rejects(livebox7, session, bad: str) -> None:
+    state, host = livebox7
+    with pytest.raises(LiveboxError, match="acentos"):
+        await _client(session, host).async_set_device_name(LB7_PHONE, bad)
+    assert state.applied == []
+
+
+@pytest.mark.parametrize(
+    ("schedule", "expected"),
+    [
+        # 655386001000 = macFilter_sch_enable_0
+        (
+            ["000000"] * 7,
+            {"655386001000": "0", **{f"65538500100{d}": "000000" for d in range(1, 8)}},
+        ),
+        (["0000FF"] * 7, {f"65538500100{d}": "0000FF" for d in range(1, 8)}),
+        (
+            None,
+            {
+                "655382001000": "0",
+                "655384001000": "",
+                "655386001000": "0",
+                **{f"65538500100{d}": "" for d in range(1, 8)},
+            },
+        ),
+    ],
+    ids=["bloquear", "horario", "permitir"],
+)
+async def test_lb7_existing_rule_updates_schedule_flag(
+    livebox7, session, schedule: list[str] | None, expected: dict[str, str]
+) -> None:
+    state, host = livebox7
+    await _client(session, host).async_set_device_access(LB7_PRINTER, schedule)
+    assert state.applied[0]["changes"] == expected
+
+
+async def test_lb7_new_rule_leaves_schedule_flag_untouched(livebox7, session) -> None:
+    """En una regla nueva la web no llega a enviar ``macFilter_sch_enable``."""
+    state, host = livebox7
+    await _client(session, host).async_set_device_access(LB7_PHONE, ["000000"] * 7)
+    assert state.applied[0]["changes"] == {
+        "655382002000": "1",
+        "655384002000": LB7_PHONE,
+        **{f"65538500200{d}": "000000" for d in range(1, 8)},
+    }
+
+
+async def test_lb6_keeps_its_own_protocol(fake_router, session) -> None:
+    """El soporte del Livebox 7 no cambia lo que se pide ni se envía al Livebox 6."""
+    state, host = fake_router
+    state.overrides["wlan_guest"] = state.cgi("wlan_guest").replace("GuestSecretKey", "") + (
+        'addCfg("security_type24G3", "196674004000", "wpa2");'
+    )
+    client = _client(session, host)
+    client.settle_seconds = {"ui_wireless": 0, "ui_add_pclist": 0}
+    await client.async_get_data()
+    assert "GET cgi_firewall_main" in state.requests
+    await client.async_set_guest_wifi_enabled(True)
+    await client.async_set_device_name("02:00:00:00:00:05", "Bombilla salón")
+    assert [a["action_params"] for a in state.applied] == [
+        None,
+        '"02:00:00:00:00:05,Bombilla salón"',
+    ]

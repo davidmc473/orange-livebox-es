@@ -3,6 +3,9 @@
 Obtenido por ingeniería inversa de `login.htm`, `js/global.js`, `js/arc-crypt.js` y
 `js/subformvar.js` del firmware `02.03.01.035D build204`. Servidor: `Arcadyan httpd 1.0`.
 
+El Livebox 7 usa el mismo protocolo con las diferencias marcadas como **[LB7]**, detalladas en
+`specs/009-livebox7/spec.md`.
+
 ## 1. Material criptográfico por página
 
 Cada página HTML autenticada (y `login.htm`) termina con una imagen espaciadora:
@@ -42,6 +45,9 @@ Cadena vacía → se devuelve vacía sin cifrar. Cada llamada reinicia el IV.
 
 `rand32` = 32 caracteres aleatorios de `[0-9a-z]`.
 
+**[LB7]** Cada campo es `do_encode(btoa(sha512hex(md5hex(sal + btoa(valor)))))`. La sal es una
+cadena de dígitos distinta por campo, incrustada en cada `login.htm`.
+
 3. Respuesta:
    - `302 Location: /index.htm` + `Set-Cookie: SID=<64 dígitos>; PATH=/; HttpOnly` → OK.
    - `302 Location: /login.htm?err=1` → credenciales no válidas.
@@ -59,6 +65,7 @@ Referer: http://<host>/<página que proporcionó el token>
 ```
 
 - **Sin `Referer` → 404.** Sin sesión → `302 /login.htm`.
+- **[LB7]** Si el CGI o la página no existe, corta la conexión sin responder.
 - Un mismo token sirve para varios CGI.
 - Respuesta: JavaScript con sentencias de nivel superior:
   - `var nombre=<literal JS>;` (cadenas con `'` o `"`, arrays, objetos con claves sin
@@ -74,7 +81,7 @@ Referer: http://<host>/<página que proporcionó el token>
 |-----|-------------------|-------|
 | `router_status` | support_information | `hardware_model`, `firmware_version`, `firmware_sub_version`, `boot_code_version`, `hardware_version`, `serial_number`, `gpon_sn`, `uptime` (s, decimal) |
 | `info` | support_information | `manufacturer`, `isp`, `wan_mac_addr`, `wan_mode`, `defroute_wan_ip`, `ipv6_info_buf` (`ip/prefijo`), `system{cpuLoad,total_mem,free_mem}`, cfg `4g_mode` |
-| `infoInternet` | support_information_internet | `wan_connTime` (s), `wan_link_status=[['up','',''],null]`, cfg `wan_dns` (separado por espacios) |
+| `infoInternet` | support_information_internet | `wan_connTime` (s), `wan_link_status=[['up','',''],null]`, cfg `wan_dns` (separado por espacios), `firewall_enable`, `firewall_level` |
 | `infoFtth` | support_information_ftth | `traciver_status{phy_link,temp,volt,bias,tx_power,rx_power}`, `traffic_counter{…frames}`, `ont_pwd` (**secreto**) |
 | `infoLan` | support_information_lan | `lan_status_list=[[n,'up'/'down','1G'/'100M'/'0M','FD'/'HD'],…,null]`, cfg `LogName0..4` (nombres de puerto), `lan_mac_addr`, `dhcp_leaseTime` |
 | `clients` | network_connected | `online_client` (ver §6), `station_info.stations[]`, `topology_info.nodes[]`, cfg `client_mac<i>`/`client_hostname<i>` (nombres personalizados), `dhcp_client` |
@@ -82,7 +89,7 @@ Referer: http://<host>/<página que proporcionó el token>
 | `wlan_guest` | wifi_guest | cfg `ssid_enable24G3`, `ssid_enable5G3`, `ssid_enable5G_H3`, `wl_ssid24G3` |
 | `network_connected` | network_connected | `szSIP_Register_Status='<número> <1=registrado>|…'` |
 | `remote_management_osp` | advanced_user_remote_access | cfg `rm_en`, `rm_port` (+ `remote_user`/`remote_pwd`: **secreto**) |
-| `firewall_main` | advanced_firewall | cfg `firewall_enable`, `firewall_level` |
+| `firewall_main` | advanced_firewall | cfg `firewall_enable`, `firewall_level`. **[LB7]** No existe: se lee de `infoInternet` |
 
 ## 5. Escritura (`apply_abstract.cgi`)
 
@@ -112,8 +119,8 @@ Clave/IV del cifrado: los de la página origen.
 | WiFi on/off | `wifi_main.htm` | `ui_wireless` | — | `wl_enable24G`, `wl_enable5G`, `wl_enable_change=1`, y `wifi_schedule_enable=0` si estaba activa |
 | WiFi invitados on/off | `wifi_guest.htm` | `ui_wireless` | — | `ssid_enable24G3`, `ssid_enable5G3`, `ssid_enable5G_H3` |
 | Acceso remoto on/off (spec 002) | `advanced_user_remote_access.htm` | `ui_management` | `remote_management_mod` | `rm_en` |
-| Acceso a Internet de un cliente (spec 004) | `network_access_schedule.htm` | `ui_parentalcontrol` | `mac_filter_mod` | `macFilter_active`, `macFilter_enable_<n>`, `macFilter_mac_<n>`, `macFilter_sch_<n>_<0-6>` |
-| Nombre de un cliente (spec 004) | `network_customize.htm` | `ui_add_pclist` | `"<MAC>,<nombre>"` | `client_hostname<n>`, `client_mac<n>`, `client_deviceType<n>` |
+| Acceso a Internet de un cliente (spec 004) | `network_access_schedule.htm` | `ui_parentalcontrol` | `mac_filter_mod` | `macFilter_active`, `macFilter_enable_<n>`, `macFilter_mac_<n>`, `macFilter_sch_<n>_<0-6>`; **[LB7]** `macFilter_sch_enable_<n>` en reglas existentes |
+| Nombre de un cliente (spec 004) | `network_customize.htm` | `ui_add_pclist` | `"<MAC>,<nombre>"`; **[LB7]** `<MAC>/<nombre>` sin comillas | `client_hostname<n>`, `client_mac<n>`, `client_deviceType<n>` |
 | Hacer sonar el teléfono (spec 008) | `phones.htm` | `ui_voip_ring_test_osp` | — | — |
 
 > ⚠️ Causas de `Server disconnected` en `apply_abstract.cgi` (verificadas en vivo, spec 003):

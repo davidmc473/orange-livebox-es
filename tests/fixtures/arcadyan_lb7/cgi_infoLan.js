@@ -1,0 +1,13 @@
+var lan_ip='192.168.1.1';
+var lan_mac_addr='70:3e:76:00:00:14';
+var lan_status_list=[['1','down','0M','FD'],['2','up','1G','FD'],['3','up','1G','FD'],['4','up','2.5G','FD'],null];
+addCfg("LogName0", "393284001000", "LAN1");
+addCfg("LogName1", "393284002000", "LAN2");
+addCfg("LogName2", "393284003000", "LAN3");
+addCfg("LogName3", "393284004000", "2.5G LAN");
+addCfg("LogName4", "393284005000", "");
+addCfg("LogName5", "393284006000", "");
+addCfg("LogName6", "393284007000", "");
+addCfg("LogName7", "393284008000", "");
+addCfg("LogName8", "393284009000", "");
+addCfg("LogName9", "393284010000", "");
