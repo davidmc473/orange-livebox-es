@@ -14,6 +14,7 @@ from ..models import (
     ConnectionType,
     DeviceInfo,
     LanPort,
+    LedStatus,
     OpticalStatus,
     RemoteAccess,
     RouterData,
@@ -29,6 +30,8 @@ MODEL_NAMES = {
     "ARPLUS6": "Livebox+ 6",
 }
 MANUFACTURERS = {"ARLT": "Arcadyan"}
+#: días del horario de las luces (lunes … domingo)
+LED_SCHEDULE_DAYS = 7
 
 _EMPTY = {"", "null", "NULL", "--", "undefined", "N/A"}
 _EMPTY_IP = _EMPTY | {"0", "0.0.0.0", "::", "0:0:0:0:0:0:0:0"}
@@ -521,6 +524,19 @@ def mac_filter_days(doc: JsDocument) -> int:
     return sum(1 for key in doc.cfg if key.startswith("macFilter_sch_0_")) or 7
 
 
+def parse_leds(docs: Mapping[str, JsDocument]) -> LedStatus | None:
+    """Horario de las luces (spec 010). ``None`` si el modelo no permite controlarlas."""
+    doc = docs.get("led_schedule")
+    if doc is None or "led_sch_enable" not in doc.cfg:
+        return None
+    return LedStatus(
+        schedule_enabled=_flag(doc.cfg_value("led_sch_enable")) is True,
+        schedule=[
+            (doc.cfg_value(f"led_sch{day}") or "000000").upper() for day in range(LED_SCHEDULE_DAYS)
+        ],
+    )
+
+
 def raw_snapshot(docs: Mapping[str, JsDocument]) -> dict[str, Any]:
     """Volcado de los CGI para diagnósticos (se redacta en la capa HA)."""
     return {
@@ -546,5 +562,6 @@ def build_router_data(docs: Mapping[str, JsDocument]) -> RouterData:
         firewall_level=parse_firewall_level(docs),
         devices=parse_devices(docs),
         access_rules=parse_access_rules(docs),
+        leds=parse_leds(docs),
         raw=raw_snapshot(docs),
     )

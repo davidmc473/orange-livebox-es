@@ -19,6 +19,7 @@ from homeassistant.const import (
     EntityCategory,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -30,6 +31,7 @@ from custom_components.orange_livebox_es.api import (
     SessionConflict,
 )
 from custom_components.orange_livebox_es.api.arcadyan.parser import build_router_data
+from custom_components.orange_livebox_es.api.schedule import DAYS
 from custom_components.orange_livebox_es.const import CONF_TRACK_NEW_DEVICES, DOMAIN
 from custom_components.orange_livebox_es.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -701,3 +703,81 @@ async def test_livebox7_entities(
     assert "2.5G LAN" in port.name
     firewall = hass.states.get(_entity_id(hass, "sensor", f"{serial}_firewall_level"))
     assert firewall is not None and firewall.state == "medium"
+
+
+# --- Spec 010: luces del router -----------------------------------------------------------
+
+
+async def _setup_lb7_led(
+    hass: HomeAssistant, entry: MockConfigEntry, client: FakeClient
+) -> tuple[str, str]:
+    """Livebox 7 configurado; devuelve los switches (LED, WiFi)."""
+    client.data = build_router_data(load_fixture_docs(FIXTURES_LB7))
+    await _setup(hass, entry)
+    serial = client.data.device.serial_number
+    return (
+        _entity_id(hass, "switch", f"{serial}_led"),
+        _entity_id(hass, "switch", f"{serial}_wifi"),
+    )
+
+
+async def test_led_switch(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
+) -> None:
+    led, _ = await _setup_lb7_led(hass, config_entry, mock_client)
+    assert hass.states.get(led).state == STATE_ON
+    assert hass.states.get(led).attributes["mode"] == "on"
+
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: led}, blocking=True)
+    await hass.async_block_till_done()
+    assert mock_client.calls[-1] == ("leds", ["000000"] * 7)
+    assert hass.states.get(led).state == STATE_OFF
+    assert hass.states.get(led).attributes["mode"] == "off"
+
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: led}, blocking=True)
+    await hass.async_block_till_done()
+    assert mock_client.calls[-1] == ("leds", None)
+    assert hass.states.get(led).state == STATE_ON
+
+
+async def test_livebox6_has_no_led_switch(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
+) -> None:
+    await _setup(hass, config_entry)
+    assert er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{SERIAL}_led") is None
+
+
+async def test_service_set_led_schedule(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
+) -> None:
+    led, _ = await _setup_lb7_led(hass, config_entry, mock_client)
+
+    async def call(**days: str) -> None:
+        await hass.services.async_call(
+            DOMAIN, "set_led_schedule", {ATTR_ENTITY_ID: led, **days}, blocking=True
+        )
+        await hass.async_block_till_done()
+
+    await call(monday="8-23", sunday="-")
+    assert mock_client.calls[-1] == ("leds", ["00FFFE", *["FFFFFF"] * 5, "000000"])
+    state = hass.states.get(led)
+    assert state.state == STATE_ON
+    assert state.attributes["mode"] == "scheduled"
+    assert state.attributes["schedule"]["monday"] == "8-23"
+
+    await call(**dict.fromkeys(DAYS, "-"))  # todos los días apagadas
+    assert hass.states.get(led).state == STATE_OFF
+
+    await call()  # sin días: encendidas permanentemente
+    assert mock_client.calls[-1] == ("leds", None)
+    assert hass.states.get(led).state == STATE_ON
+
+
+async def test_service_set_led_schedule_rejects_bad_calls(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
+) -> None:
+    led, wifi = await _setup_lb7_led(hass, config_entry, mock_client)
+    for data in ({ATTR_ENTITY_ID: led, "monday": "22-8"}, {ATTR_ENTITY_ID: wifi, "monday": "-"}):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(DOMAIN, "set_led_schedule", data, blocking=True)
+    assert not [c for c in mock_client.calls if c[0] in ("leds", "wifi")]

@@ -24,6 +24,7 @@ La arquitectura admite añadir más modelos Orange. Modelos soportados:
 | **WiFi** | Canal 2,4/5 GHz, SSID, **switch WiFi** y **switch WiFi de invitados** |
 | **Acceso remoto** | **Switch** para activar/desactivar el acceso remoto a la web del router (puerto como atributo) |
 | **Teléfono** | Registro de la línea VoIP y botón **Hacer sonar el teléfono** |
+| **Luces** (solo Livebox 7) | **Switch LED** para apagar o encender las luces del router y acción para **programar las horas** |
 | **Acciones** | Botón **Reiniciar** |
 
 Además: flujo de configuración desde la UI, reautenticación, reconfiguración, opciones
@@ -103,6 +104,21 @@ introduce la contraseña de administración.
 - **WiFi de invitados**: si no tiene contraseña, defínela primero en la web del router; sin
   ella, el switch da un error. En el Livebox 7 pasa lo mismo con el **acceso remoto** si no
   tiene usuario y contraseña.
+- **Luces del router** (solo Livebox 7): el switch *LED* las apaga o las enciende sin afectar a
+  Internet ni a la WiFi. Para apagarlas de noche, acción `orange_livebox_es.set_led_schedule`:
+
+  ```yaml
+  action: orange_livebox_es.set_led_schedule
+  target:
+    entity_id: switch.livebox_7_led
+  data:
+    monday: "8-23"         # horas con las luces encendidas (fin exclusivo)
+    sunday: "-"            # apagadas todo el día
+  # los días que no indiques quedan encendidas todo el día
+  ```
+
+  El horario lo aplica el propio router. Apagar o encender con el switch lo sustituye. En el
+  Livebox 6 no está disponible: el router acepta la orden, pero sus luces no se apagan.
 - **Señal y velocidad con histórico**: los sensores *Intensidad de señal* y *Velocidad de
   enlace* de cada dispositivo vienen **deshabilitados**, porque pueden cambiar en cada
   sondeo y harían crecer la base de datos. Actívalos en la página del dispositivo, o varios a
@@ -159,6 +175,7 @@ specs/005-descubrimiento/      descubrimiento automático (DHCP/ARP)
 specs/007-sensores-dispositivo/ señal y velocidad de enlace por cliente
 specs/008-prueba-telefono/     hacer sonar el teléfono fijo
 specs/009-livebox7/            compatibilidad con el Livebox 7
+specs/010-led-livebox7/        luces del router (Livebox 7)
   spec.md        qué y por qué (historias, requisitos)
   research.md    hallazgos de la ingeniería inversa
   plan.md        diseño técnico y catálogo de entidades

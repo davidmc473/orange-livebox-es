@@ -273,6 +273,22 @@
             "name": "Horario"
           }
         }
+      },
+      "led": {
+        "name": "LED",
+        "state_attributes": {
+          "mode": {
+            "name": "Modo",
+            "state": {
+              "on": "Siempre encendidas",
+              "off": "Apagadas",
+              "scheduled": "Con horario"
+            }
+          },
+          "schedule": {
+            "name": "Horario"
+          }
+        }
       }
     }
   },
@@ -303,6 +319,9 @@
     },
     "invalid_schedule": {
       "message": "Horario no válido: {error}"
+    },
+    "not_led_switch": {
+      "message": "Esta acción solo se puede usar con el interruptor LED del router."
     }
   },
   "services": {
@@ -347,6 +366,40 @@
         "sunday": {
           "name": "Domingo",
           "description": "Franjas permitidas en horas, fin exclusivo, p. ej. 8-14,16-22. Usa - para bloquear todo el día."
+        }
+      }
+    },
+    "set_led_schedule": {
+      "name": "Programar las luces del router",
+      "description": "Horas en las que las luces del router están encendidas cada día. Los días que no indiques quedan encendidas todo el día; sin ningún día, encendidas siempre.",
+      "fields": {
+        "monday": {
+          "name": "Lunes",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "tuesday": {
+          "name": "Martes",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "wednesday": {
+          "name": "Miércoles",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "thursday": {
+          "name": "Jueves",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "friday": {
+          "name": "Viernes",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "saturday": {
+          "name": "Sábado",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
+        },
+        "sunday": {
+          "name": "Domingo",
+          "description": "Franjas con las luces encendidas, en horas y fin exclusivo, p. ej. 8-23. Usa - para apagarlas todo el día."
         }
       }
     }

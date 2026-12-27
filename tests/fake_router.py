@@ -38,6 +38,7 @@ PAGES = {
     "network_access_schedule.htm",
     "network_customize.htm",
     "phones.htm",
+    "led_scheduling.htm",
 }
 #: fragmentos literales de las páginas del Livebox 7 que cambian el protocolo
 LB7_CUSTOMIZE_JS = (

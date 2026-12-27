@@ -10,7 +10,7 @@ from custom_components.orange_livebox_es.api.arcadyan.parser import (
 )
 from custom_components.orange_livebox_es.api.exceptions import ParseError
 from custom_components.orange_livebox_es.api.jsparse import JsDocument, parse_js
-from custom_components.orange_livebox_es.api.models import ConnectionType
+from custom_components.orange_livebox_es.api.models import ConnectionType, LedMode, LedStatus
 
 
 def test_device_and_system(fixture_docs: dict) -> None:
@@ -237,3 +237,25 @@ def test_livebox7_lan_ports(lb7_docs: dict) -> None:
         (4, "2.5G LAN"),
     ]
     assert ports[3].speed_mbps == 2500
+
+
+# --- Spec 010: luces del router -----------------------------------------------------------
+
+
+def test_leds(fixture_docs: dict, lb7_docs: dict) -> None:
+    assert build_router_data(lb7_docs).leds == LedStatus(True, ["FFFFFF"] * 7)
+    assert build_router_data(fixture_docs).leds is None  # Livebox 6: sin control de LED
+
+
+@pytest.mark.parametrize(
+    ("enabled", "schedule", "mode"),
+    [
+        (True, ["FFFFFF"] * 7, LedMode.ON),
+        (True, ["000000"] * 7, LedMode.OFF),
+        (True, ["00FFFF"] * 7, LedMode.SCHEDULED),
+        (True, ["000000"] * 6 + ["FFFFFF"], LedMode.SCHEDULED),
+        (False, ["000000"] * 7, LedMode.ON),  # «permanentemente» manda sobre el horario
+    ],
+)
+def test_led_mode(enabled: bool, schedule: list[str], mode: LedMode) -> None:
+    assert LedStatus(enabled, schedule).mode is mode

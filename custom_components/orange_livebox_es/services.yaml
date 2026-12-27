@@ -27,3 +27,17 @@ set_access_schedule:
     friday: *day
     saturday: *day
     sunday: *day
+
+set_led_schedule:
+  target:
+    entity:
+      integration: orange_livebox_es
+      domain: switch
+  fields:
+    monday: *day
+    tuesday: *day
+    wednesday: *day
+    thursday: *day
+    friday: *day
+    saturday: *day
+    sunday: *day

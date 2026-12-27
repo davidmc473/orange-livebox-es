@@ -90,6 +90,7 @@ Referer: http://<host>/<página que proporcionó el token>
 | `network_connected` | network_connected | `szSIP_Register_Status='<número> <1=registrado>|…'` |
 | `remote_management_osp` | advanced_user_remote_access | cfg `rm_en`, `rm_port` (+ `remote_user`/`remote_pwd`: **secreto**) |
 | `firewall_main` | advanced_firewall | cfg `firewall_enable`, `firewall_level`. **[LB7]** No existe: se lee de `infoInternet` |
+| `led_schedule` | led_scheduling | **[LB7]** cfg `led_sch_enable`, `led_sch0` … `led_sch6` (spec 010) |
 
 ## 5. Escritura (`apply_abstract.cgi`)
 
@@ -121,6 +122,7 @@ Clave/IV del cifrado: los de la página origen.
 | Acceso remoto on/off (spec 002) | `advanced_user_remote_access.htm` | `ui_management` | `remote_management_mod` | `rm_en` |
 | Acceso a Internet de un cliente (spec 004) | `network_access_schedule.htm` | `ui_parentalcontrol` | `mac_filter_mod` | `macFilter_active`, `macFilter_enable_<n>`, `macFilter_mac_<n>`, `macFilter_sch_<n>_<0-6>`; **[LB7]** `macFilter_sch_enable_<n>` en reglas existentes |
 | Nombre de un cliente (spec 004) | `network_customize.htm` | `ui_add_pclist` | `"<MAC>,<nombre>"`; **[LB7]** `<MAC>/<nombre>` sin comillas | `client_hostname<n>`, `client_mac<n>`, `client_deviceType<n>` |
+| **[LB7]** Luces del router (spec 010) | `led_scheduling.htm` | `ui_led_scheduler` | — | `led_sch_enable`, `led_sch0` … `led_sch6` |
 | Hacer sonar el teléfono (spec 008) | `phones.htm` | `ui_voip_ring_test_osp` | — | — |
 
 > ⚠️ Causas de `Server disconnected` en `apply_abstract.cgi` (verificadas en vivo, spec 003):

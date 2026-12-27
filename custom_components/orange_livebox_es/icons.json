@@ -123,6 +123,12 @@
         "state": {
           "on": "mdi:web"
         }
+      },
+      "led": {
+        "default": "mdi:led-off",
+        "state": {
+          "on": "mdi:led-on"
+        }
       }
     }
   },
@@ -131,6 +137,9 @@
       "service": "mdi:rename"
     },
     "set_access_schedule": {
+      "service": "mdi:calendar-clock"
+    },
+    "set_led_schedule": {
       "service": "mdi:calendar-clock"
     }
   }

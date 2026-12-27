@@ -1,4 +1,4 @@
-"""Switches: WiFi, invitados (US5), acceso remoto (US9) y acceso a Internet por cliente (US13)."""
+"""Switches: WiFi, invitados (US5), acceso remoto (US9), acceso a Internet (US13) y LED (US23)."""
 
 from __future__ import annotations
 
@@ -10,14 +10,20 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import AccessMode, AccessRule, Feature, LiveboxClient, RouterData
-from .api.schedule import ALL_BLOCKED, DAYS, hex_to_ranges
+from .api import AccessMode, AccessRule, Feature, LedMode, LiveboxClient, RouterData
+from .api.schedule import ALL_ALLOWED, ALL_BLOCKED, DAYS, hex_to_ranges, ranges_to_hex
 from .clients import ACCESS_SWITCH_SUFFIX
-from .const import ASSUMED_STATE_SECONDS, CONF_TRACK_NEW_DEVICES, DEFAULT_TRACK_NEW_DEVICES
+from .const import (
+    ASSUMED_STATE_SECONDS,
+    CONF_TRACK_NEW_DEVICES,
+    DEFAULT_TRACK_NEW_DEVICES,
+    DOMAIN,
+)
 from .coordinator import LiveboxConfigEntry, LiveboxDataUpdateCoordinator
 from .entity import LiveboxEntity, async_run_command
 
@@ -61,6 +67,30 @@ SWITCHES: tuple[LiveboxSwitchEntityDescription, ...] = (
 )
 
 
+def _led_attributes(data: RouterData) -> dict[str, Any]:
+    if data.leds is None:
+        return {}
+    attrs: dict[str, Any] = {"mode": data.leds.mode.value}
+    if data.leds.mode is LedMode.SCHEDULED:
+        attrs["schedule"] = {
+            day: hex_to_ranges(value) for day, value in zip(DAYS, data.leds.schedule, strict=True)
+        }
+    return attrs
+
+
+LED_SWITCH = LiveboxSwitchEntityDescription(
+    key="led",
+    translation_key="led",
+    entity_category=EntityCategory.CONFIG,
+    feature=Feature.LED_CONTROL,
+    value_fn=lambda d: d.leds.mode is not LedMode.OFF if d.leds else None,
+    set_fn=lambda client, on: client.async_set_led_schedule(
+        None if on else [ALL_BLOCKED] * len(DAYS)
+    ),
+    attrs_fn=_led_attributes,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: LiveboxConfigEntry,
@@ -73,6 +103,9 @@ async def async_setup_entry(
         if description.feature in coordinator.client.features
         and description.value_fn(coordinator.data) is not None
     )
+    # Spec 010: solo en los modelos cuyas luces obedecen al router
+    if Feature.LED_CONTROL in coordinator.client.features and coordinator.data.leds is not None:
+        async_add_entities([LiveboxLedSwitch(coordinator, LED_SWITCH)])
 
     # Spec 004: acceso a Internet de cada cliente gestionado
     if (
@@ -135,6 +168,29 @@ class LiveboxSwitch(LiveboxEntity, SwitchEntity):
             self.coordinator, self.entity_description.set_fn, self.coordinator.client, enabled
         )
         self._requested = (enabled, time.monotonic())
+        self.async_write_ha_state()
+        await self.coordinator.async_request_refresh()
+
+
+class LiveboxLedSwitch(LiveboxSwitch):
+    """Luces del router (spec 010). Encender quita el horario, si lo había."""
+
+    async def async_set_led_schedule(self, **days: str) -> None:
+        """Acción ``set_led_schedule``: horas con las luces encendidas por día (US24)."""
+        try:
+            schedule = [ranges_to_hex(days[day]) if day in days else ALL_ALLOWED for day in DAYS]
+        except ValueError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_schedule",
+                translation_placeholders={"error": str(err)},
+            ) from err
+        await async_run_command(
+            self.coordinator,
+            self.coordinator.client.async_set_led_schedule,
+            None if all(day == ALL_ALLOWED for day in schedule) else schedule,
+        )
+        self._requested = (any(day != ALL_BLOCKED for day in schedule), time.monotonic())
         self.async_write_ha_state()
         await self.coordinator.async_request_refresh()
 

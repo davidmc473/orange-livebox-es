@@ -18,6 +18,7 @@ class Feature(StrEnum):
     DEVICE_ACCESS = "device_access"
     DEVICE_RENAME = "device_rename"
     RING_TEST = "ring_test"
+    LED_CONTROL = "led_control"
 
 
 class LiveboxClient(ABC):
@@ -68,4 +69,11 @@ class LiveboxClient(ABC):
 
     async def async_ring_test(self) -> None:
         """Hace sonar el teléfono conectado al router."""
+        raise NotImplementedError
+
+    async def async_set_led_schedule(self, schedule: list[str] | None) -> None:
+        """Horas en las que las luces del router están encendidas (7 hex, lunes … domingo).
+
+        ``None`` = encendidas permanentemente.
+        """
         raise NotImplementedError

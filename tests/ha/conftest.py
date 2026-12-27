@@ -72,6 +72,12 @@ class FakeClient(LiveboxClient):
     async def async_set_device_name(self, mac: str, name: str) -> None:
         self.calls.append(("device_name", mac, name))
 
+    async def async_set_led_schedule(self, schedule: list[str] | None) -> None:
+        self.calls.append(("leds", schedule))
+        assert self.data.leds is not None
+        self.data.leds.schedule_enabled = schedule is not None
+        self.data.leds.schedule = schedule or self.data.leds.schedule
+
     async def async_ring_test(self) -> None:
         self.calls.append("ring_test")
 

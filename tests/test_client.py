@@ -8,6 +8,7 @@ import aiohttp
 import pytest
 
 from custom_components.orange_livebox_es.api import (
+    LedMode,
     UnsupportedRouter,
     async_create_client,
     async_detect_driver,
@@ -641,3 +642,60 @@ async def test_lb7_remote_access_on_with_credentials(livebox7, session) -> None:
     )
     await _client(session, host).async_set_remote_access_enabled(True)
     assert state.applied[0]["changes"] == {"983249000000": "1"}
+
+
+# --- Spec 010: luces del router -----------------------------------------------------------
+
+LED_ENABLE = "983300000000"
+LED_OFF = {f"98330100{day}000": "000000" for day in range(1, 8)}
+
+
+async def test_lb7_leds_off(livebox7, session) -> None:
+    state, host = livebox7
+    await _client(session, host).async_set_led_schedule(["000000"] * 7)
+    (order,) = state.applied
+    assert order == {
+        "referer": "led_scheduling.htm",
+        "action": "ui_led_scheduler",
+        "action_params": None,
+        "submit_button": "led_scheduling.htm",
+        "changes": LED_OFF,  # el horario ya estaba activado: solo viajan los días
+    }
+
+
+async def test_lb7_leds_on_and_schedule(livebox7, session) -> None:
+    state, host = livebox7
+    client = _client(session, host)
+    client.settle_seconds = {"ui_led_scheduler": 0}
+    await client.async_set_led_schedule(None)
+    await client.async_set_led_schedule(["ffffff"] * 6 + ["00FFFF"])
+    assert [order["changes"] for order in state.applied] == [
+        {LED_ENABLE: "0"},
+        {"983301007000": "00FFFF"},
+    ]
+
+
+async def test_lb7_leds_no_change_sends_nothing(livebox7, session) -> None:
+    state, host = livebox7
+    await _client(session, host).async_set_led_schedule(["FFFFFF"] * 7)
+    assert state.applied == []
+
+
+async def test_lb7_leds_schedule_needs_seven_days(livebox7, session) -> None:
+    state, host = livebox7
+    with pytest.raises(LiveboxError, match="7 días"):
+        await _client(session, host).async_set_led_schedule(["000000"])
+    assert state.applied == []
+
+
+async def test_led_schedule_is_only_read_on_livebox7(fake_router, session) -> None:
+    """El Livebox 6 también tiene el CGI, pero sus luces no obedecen: ni se le pide."""
+    state, host = fake_router
+    state.overrides["led_schedule"] = 'addCfg("led_sch_enable", "983300000000", "1");'
+    assert (await _client(session, host).async_get_data()).leds is None
+    assert not [r for r in state.requests if "led_sch" in r]
+
+    state.livebox7 = True
+    state.overrides.clear()
+    data = await _client(session, host).async_get_data()
+    assert data.leds is not None and data.leds.mode is LedMode.ON

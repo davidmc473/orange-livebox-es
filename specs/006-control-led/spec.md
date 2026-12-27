@@ -66,5 +66,5 @@ control que no funciona: el código se retiró. Se restauró la configuración d
 «LED permanentemente encendidos» (`led_sch_enable=0`) para que una futura actualización de
 firmware no active un horario de apagado guardado durante las pruebas.
 
-Si otro modelo (Livebox 7…) muestra «LEDs planner» en su menú, esta spec documenta el
-protocolo completo para implementarlo.
+En el Livebox 7 la misma página sí actúa sobre las luces: el control se implementa allí en la
+[spec 010](../010-led-livebox7/spec.md). El Livebox 6 sigue sin él.

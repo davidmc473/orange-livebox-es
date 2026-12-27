@@ -273,6 +273,22 @@
             "name": "Schedule"
           }
         }
+      },
+      "led": {
+        "name": "LED",
+        "state_attributes": {
+          "mode": {
+            "name": "Mode",
+            "state": {
+              "on": "Always on",
+              "off": "Off",
+              "scheduled": "Scheduled"
+            }
+          },
+          "schedule": {
+            "name": "Schedule"
+          }
+        }
       }
     }
   },
@@ -303,6 +319,9 @@
     },
     "invalid_schedule": {
       "message": "Invalid schedule: {error}"
+    },
+    "not_led_switch": {
+      "message": "This action can only be used with the LED switch of the router."
     }
   },
   "services": {
@@ -347,6 +366,40 @@
         "sunday": {
           "name": "Sunday",
           "description": "Allowed hour ranges, end exclusive, e.g. 8-14,16-22. Use - to block the whole day."
+        }
+      }
+    },
+    "set_led_schedule": {
+      "name": "Set router LED schedule",
+      "description": "Hours in which the router LEDs are on each day. Omitted days stay on all day; leaving every day out keeps them always on.",
+      "fields": {
+        "monday": {
+          "name": "Monday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "tuesday": {
+          "name": "Tuesday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "wednesday": {
+          "name": "Wednesday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "thursday": {
+          "name": "Thursday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "friday": {
+          "name": "Friday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "saturday": {
+          "name": "Saturday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
+        },
+        "sunday": {
+          "name": "Sunday",
+          "description": "Hour ranges with the LEDs on, end exclusive, e.g. 8-23. Use - to turn them off for the whole day."
         }
       }
     }

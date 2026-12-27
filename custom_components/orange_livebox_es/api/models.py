@@ -144,6 +144,30 @@ class AccessRule:
         return AccessMode.SCHEDULED
 
 
+class LedMode(StrEnum):
+    """Modo de las luces del router (spec 010)."""
+
+    ON = "on"
+    OFF = "off"
+    SCHEDULED = "scheduled"
+
+
+@dataclass(slots=True)
+class LedStatus:
+    """Horario de las luces (lunes … domingo); un bit a ``1`` = encendidas esa hora."""
+
+    schedule_enabled: bool
+    schedule: list[str]
+
+    @property
+    def mode(self) -> LedMode:
+        if not self.schedule_enabled or all(day == "FFFFFF" for day in self.schedule):
+            return LedMode.ON
+        if all(day == "000000" for day in self.schedule):
+            return LedMode.OFF
+        return LedMode.SCHEDULED
+
+
 @dataclass(slots=True)
 class ConnectedDevice:
     mac: str
@@ -180,6 +204,8 @@ class RouterData:
     devices: dict[str, ConnectedDevice] = field(default_factory=dict)
     #: reglas de acceso por MAC (``None`` si el router no expone el filtro)
     access_rules: dict[str, AccessRule] | None = None
+    #: luces del router (``None`` si el modelo no permite controlarlas)
+    leds: LedStatus | None = None
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     @property

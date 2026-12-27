@@ -4,4 +4,4 @@
 - [x] T602 Implementar lectura/escritura en la API y probar en vivo (el router acepta y guarda)
 - [x] T603 Comprobación física por el usuario: **los LED no se apagan** en el Livebox 6
 - [x] T604 Retirar el código (constitución II) y restaurar la configuración del router
-- [ ] T605 Reevaluar con modelos que muestren «LEDs planner» en su menú (Livebox 7…)
+- [x] T605 Reevaluar con otros modelos: funciona en el Livebox 7 (spec 010)

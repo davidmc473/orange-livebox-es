@@ -36,7 +36,13 @@ from ..exceptions import (
 )
 from ..jsparse import JsDocument, parse_js
 from ..models import RouterData
-from .parser import build_router_data, mac_filter_days, mac_filter_slots, normalize_mac
+from .parser import (
+    LED_SCHEDULE_DAYS,
+    build_router_data,
+    mac_filter_days,
+    mac_filter_slots,
+    normalize_mac,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,11 +66,18 @@ POLL_CGIS: tuple[str, ...] = (
     "remote_management_osp",
     "firewall_main",
     "firewall_mac_filter",
+    "led_schedule",
 )
 
 #: CGI que un modelo no tiene: no se piden, porque el router corta la conexión (FR-904)
 MISSING_CGIS: dict[str, frozenset[str]] = {
     "ARLTFIBRA7": frozenset({"firewall_main"}),
+}
+
+#: CGI que solo se piden a ciertos modelos (FR-1001). El Livebox 6 también tiene
+#: ``led_schedule`` y guarda el horario, pero sus luces no hacen caso (spec 006)
+MODEL_ONLY_CGIS: dict[str, frozenset[str]] = {
+    "led_schedule": frozenset({"ARLTFIBRA7"}),
 }
 
 #: CGI imprescindibles: si fallan, el ciclo falla
@@ -84,6 +97,7 @@ SETTLE_SECONDS: dict[str, float] = {
     "ui_parentalcontrol": 5,
     "ui_add_pclist": 5,
     "ui_voip_ring_test_osp": 2,
+    "ui_led_scheduler": 5,
 }
 #: caracteres que la web no admite en el nombre de un dispositivo
 INVALID_NAME_CHARS = "'\"\\/&`$"
@@ -138,6 +152,7 @@ class ArcadyanLiveboxClient(LiveboxClient):
             Feature.DEVICE_ACCESS,
             Feature.DEVICE_RENAME,
             Feature.RING_TEST,
+            Feature.LED_CONTROL,
         }
     )
 
@@ -347,6 +362,8 @@ class ArcadyanLiveboxClient(LiveboxClient):
         for name in names:
             model = docs["router_status"].var("hardware_model") if "router_status" in docs else None
             if name in MISSING_CGIS.get(str(model), ()):
+                continue
+            if model is not None and model not in MODEL_ONLY_CGIS.get(name, {model}):
                 continue
             try:
                 docs[name] = await self._get_cgi(name, material, page)
@@ -660,6 +677,27 @@ class ArcadyanLiveboxClient(LiveboxClient):
                 submit_button="network_connected.htm",
                 material=material,
             )
+
+    async def async_set_led_schedule(self, schedule: list[str] | None) -> None:
+        async with self._lock:
+            await self._with_session(self._retry_busy, self._set_led_schedule, schedule, force=True)
+
+    async def _set_led_schedule(self, schedule: list[str] | None) -> None:
+        """Luces del router (spec 010): igual que ``save()`` de ``led_scheduling.htm``."""
+        page = "led_scheduling.htm"
+        material, doc = await self._page_cfg(page, "led_schedule")
+        if schedule is None:
+            wanted = {"led_sch_enable": "0"}  # «Activar los LED permanentemente: Sí»
+        else:
+            if len(schedule) != LED_SCHEDULE_DAYS:
+                raise LiveboxError(f"El horario debe tener {LED_SCHEDULE_DAYS} días")
+            wanted = {
+                "led_sch_enable": "1",
+                **{f"led_sch{day}": hours.upper() for day, hours in enumerate(schedule)},
+            }
+        changes = changed_cfg(doc, wanted)
+        if changes:
+            await self._apply(page, "ui_led_scheduler", changes, material=material)
 
     async def async_ring_test(self) -> None:
         async with self._lock:
