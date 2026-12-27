@@ -12,7 +12,7 @@
 |-----------|-----------|
 | SSDP / UPnP | ❌ El router no anuncia nada: UPnP desactivado (puertos UPnP habituales cerrados). |
 | zeroconf / mDNS | ❌ El firmware Arcadyan no anuncia servicios mDNS. |
-| **DHCP** (*NetworkWatcher*: tabla ARP + nombre inverso) | ✅ El router está en la tabla ARP de cualquier equipo (es la puerta de enlace) con MAC `60:8D:26:00:00:14` (OUI Arcadyan) y su DNS resuelve el inverso de `192.168.1.1` como **`Livebox`**. |
+| **DHCP** (*NetworkWatcher*: tabla ARP + nombre inverso) | ✅ El router está en la tabla ARP de cualquier equipo (es la puerta de enlace) con una MAC de OUI `60:8D:26` (Arcadyan) y su DNS resuelve el inverso de `192.168.1.1` como **`Livebox`**. |
 
 > El router no hace peticiones DHCP (es el servidor), pero el vigilante de red de HA
 > descubre también por ARP/PTR, que es lo que se aprovecha.
