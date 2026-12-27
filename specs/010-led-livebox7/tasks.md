@@ -9,5 +9,5 @@
 - [x] T1007 En vivo: horario, apagar y encender con el driver, guardados por el router
 - [x] T1008 En vivo: las luces vuelven a encenderse, confirmado a la vista por el usuario
 - [ ] T1009 En vivo: apagado y encendido por horario, a la vista
-- [ ] T1010 hassfest (se ejecuta en CI)
+- [x] T1010 hassfest (en CI)
 - [x] T1011 README y contrato HTTP
