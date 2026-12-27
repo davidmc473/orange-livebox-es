@@ -7,7 +7,7 @@ from typing import Any
 from homeassistant.components.device_tracker import ScannerEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo, format_mac
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -48,6 +48,9 @@ class LiveboxDeviceTracker(CoordinatorEntity[LiveboxDataUpdateCoordinator], Scan
         super().__init__(coordinator)
         self._mac = mac
         self._attr_unique_id = format_mac(mac)
+        # Obligatorio desde HA 2027.11; las versiones anteriores a 2026.12 lo ignoran y
+        # enlazan el tracker con su dispositivo por la MAC
+        self._attr_device_info = DeviceInfo(connections={(CONNECTION_NETWORK_MAC, format_mac(mac))})
         self._enabled_default = enabled_default
         device = self._device
         self._attr_name = (device.name if device else None) or mac

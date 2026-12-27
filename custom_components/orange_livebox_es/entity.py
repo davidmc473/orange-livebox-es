@@ -14,22 +14,27 @@ from .const import DOMAIN
 from .coordinator import LiveboxDataUpdateCoordinator
 
 
-def router_device_info(coordinator: LiveboxDataUpdateCoordinator) -> DeviceInfo:
+def router_device_fields(coordinator: LiveboxDataUpdateCoordinator) -> dict[str, Any]:
+    """Datos del router para el registro de dispositivos.
+
+    Un diccionario normal, porque ``DeviceInfo`` es una dataclass desde HA 2026.12: ni se
+    puede desempaquetar ni asignar por clave.
+    """
     device = coordinator.data.device
-    info = DeviceInfo(
-        identifiers={(DOMAIN, device.serial_number)},
-        manufacturer=device.manufacturer,
-        model=device.model,
-        model_id=device.model_id,
-        name=device.model,
-        serial_number=device.serial_number,
-        sw_version=device.firmware_version,
-        hw_version=device.hardware_version,
-        configuration_url=getattr(coordinator.client, "base_url", None),
-    )
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, device.serial_number)},
+        "manufacturer": device.manufacturer,
+        "model": device.model,
+        "model_id": device.model_id,
+        "name": device.model,
+        "serial_number": device.serial_number,
+        "sw_version": device.firmware_version,
+        "hw_version": device.hardware_version,
+        "configuration_url": getattr(coordinator.client, "base_url", None),
+    }
     if device.mac_address:
-        info["connections"] = {(CONNECTION_NETWORK_MAC, device.mac_address.lower())}
-    return info
+        fields["connections"] = {(CONNECTION_NETWORK_MAC, device.mac_address.lower())}
+    return fields
 
 
 class LiveboxEntity(CoordinatorEntity[LiveboxDataUpdateCoordinator]):
@@ -43,7 +48,7 @@ class LiveboxEntity(CoordinatorEntity[LiveboxDataUpdateCoordinator]):
     def __init__(self, coordinator: LiveboxDataUpdateCoordinator, key: str) -> None:
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.data.device.serial_number}_{key}"
-        self._attr_device_info = router_device_info(coordinator)
+        self._attr_device_info = DeviceInfo(**router_device_fields(coordinator))
 
     @property
     def available(self) -> bool:

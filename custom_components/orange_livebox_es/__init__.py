@@ -11,7 +11,7 @@ from .api import create_client
 from .clients import TrackedClients
 from .const import CONF_DRIVER, DEFAULT_DRIVER, DOMAIN, PLATFORMS
 from .coordinator import LiveboxConfigEntry, LiveboxDataUpdateCoordinator
-from .entity import router_device_info
+from .entity import router_device_fields
 from .services import async_setup_services
 from .session import async_get_session
 
@@ -40,7 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LiveboxConfigEntry) -> b
 
     # El router primero: los dispositivos de los clientes cuelgan de él (via_device)
     router = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, **router_device_info(coordinator)
+        config_entry_id=entry.entry_id, **router_device_fields(coordinator)
     )
     coordinator.clients = TrackedClients(hass, entry, router.id)
     coordinator.clients.async_load()

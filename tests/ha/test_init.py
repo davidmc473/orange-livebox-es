@@ -73,6 +73,17 @@ async def test_setup_unload(
     assert mock_client.calls[-1] == "logout"
 
 
+async def test_no_deprecated_ha_api(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: FakeClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """HA avisa en el registro cuando la integración usa una API que va a retirar."""
+    await _setup(hass, config_entry)
+    assert "Detected that custom integration" not in caplog.text
+
+
 async def test_sensors_and_binary_sensors(
     hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: FakeClient
 ) -> None:
